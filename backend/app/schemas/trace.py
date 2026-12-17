@@ -7,6 +7,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    computed_field,
     field_validator,
     model_validator,
 )
@@ -57,6 +58,16 @@ class TraceResponse(BaseModel):
     input_data: dict[str, Any] | None
     output_data: dict[str, Any] | None
     error_message: str | None
+
+    @computed_field
+    @property
+    def duration_ms(self) -> float | None:
+        if self.ended_at is None:
+            return None
+
+        duration = self.ended_at - self.started_at
+
+        return round(duration.total_seconds() * 1000, 3)
 
 
 class TraceFinish(BaseModel):
