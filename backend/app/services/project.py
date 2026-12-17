@@ -1,3 +1,4 @@
+from sqlalchemy.exc import IntegrityError
 import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -60,3 +61,26 @@ async def update_project(
     await db.refresh(project)
 
     return project
+
+
+class ProjectInUseError(Exception):
+    pass
+
+
+async def delete_project(
+    db: AsyncSession,
+    project: Project,
+) -> None:
+    try:
+        await db.delete(project)
+        await db.commit()
+
+    except IntegrityError as exc:
+        await db.rollback()
+
+        if getattr(exc.orig, "sqlstate", None) == "23503":
+            raise ProjectInUseError(
+                "Cannot delete a project with existing records"
+            ) from exc
+
+        raise

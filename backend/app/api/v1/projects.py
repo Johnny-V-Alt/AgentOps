@@ -1,12 +1,14 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate
 from app.services.project import (
+    ProjectInUseError,
     create_project,
+    delete_project,
     get_project_by_id,
     list_projects,
     update_project,
@@ -84,3 +86,30 @@ async def update_project_endpoint(
     updated_project = await update_project(db, project, data)
 
     return ProjectResponse.model_validate(updated_project)
+
+
+@router.delete(
+    "/{project_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_project_endpoint(
+    project_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    project = await get_project_by_id(db, project_id)
+
+    if project is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found",
+        )
+
+    try:
+        await delete_project(db, project)
+    except ProjectInUseError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
