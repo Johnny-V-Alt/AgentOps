@@ -1,3 +1,4 @@
+import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,3 +37,10 @@ async def list_projects(
     result = await db.execute(statement)
 
     return list(result.scalars().all())
+
+
+async def get_project_by_id(
+    db: AsyncSession,
+    project_id: uuid.UUID,
+) -> Project | None:
+    return await db.get(Project, project_id)
