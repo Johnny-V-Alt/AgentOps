@@ -8,6 +8,7 @@ from pydantic import (
     ConfigDict,
     Field,
     field_validator,
+    model_validator,
 )
 
 
@@ -56,3 +57,33 @@ class TraceResponse(BaseModel):
     input_data: dict[str, Any] | None
     output_data: dict[str, Any] | None
     error_message: str | None
+
+
+class TraceFinish(BaseModel):
+    model_config = ConfigDict(
+        str_strip_whitespace=True,
+        extra="forbid",
+    )
+
+    status: Literal["completed", "failed", "cancelled"]
+
+    ended_at: AwareDatetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+    )
+
+    output_data: dict[str, Any] | None = None
+
+    error_message: str | None = Field(
+        default=None,
+        min_length=1,
+    )
+
+    @model_validator(mode="after")
+    def validate_result(self) -> "TraceFinish":
+        if self.status == "failed" and not self.error_message:
+            raise ValueError("Error message is required for failed traces")
+
+        if self.status == "completed" and self.error_message:
+            raise ValueError("Completed traces cannot have an error message")
+
+        return self

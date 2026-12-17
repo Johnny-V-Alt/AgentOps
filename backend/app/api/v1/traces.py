@@ -4,9 +4,16 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
-from app.schemas.trace import TraceCreate, TraceResponse
+from app.schemas.trace import TraceCreate, TraceFinish, TraceResponse
 from app.services.project import get_project_by_id
-from app.services.trace import TraceAlreadyExistsError, create_trace
+from app.services.trace import (
+    InvalidTraceTimeError,
+    TraceAlreadyExistsError,
+    TraceAlreadyFinishedError,
+    TraceNotFoundError,
+    create_trace,
+    finish_trace,
+)
 
 router = APIRouter(
     prefix="/projects/{project_id}/traces",
@@ -37,6 +44,45 @@ async def create_trace_endpoint(
     except TraceAlreadyExistsError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
+    return TraceResponse.model_validate(trace)
+
+
+@router.post(
+    "/{trace_id}/finish",
+    response_model=TraceResponse,
+)
+async def finish_trace_endpoint(
+    project_id: uuid.UUID,
+    trace_id: str,
+    data: TraceFinish,
+    db: AsyncSession = Depends(get_db),
+) -> TraceResponse:
+    try:
+        trace = await finish_trace(
+            db,
+            project_id,
+            trace_id,
+            data,
+        )
+
+    except TraceNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+    except TraceAlreadyFinishedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
+    except InvalidTraceTimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         ) from exc
 
