@@ -1,3 +1,7 @@
+from sqlalchemy import text
+
+from app.db.session import engine
+
 from fastapi import FastAPI
 
 from app.core.config import settings
@@ -16,4 +20,16 @@ def health_check():
         "status": "ok",
         "environment": settings.ENVIRONMENT,
         "version": settings.APP_VERSION,
+    }
+
+
+@app.get("/health/db")
+async def database_health_check():
+    async with engine.connect() as conn:
+        result = await conn.execute(text("SELECT 1"))
+
+    return {
+        "status": "ok",
+        "database": "connected",
+        "result": result.scalar(),
     }
