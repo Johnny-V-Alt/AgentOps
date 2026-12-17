@@ -4,11 +4,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
-from app.schemas.project import ProjectCreate, ProjectResponse
+from app.schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate
 from app.services.project import (
     create_project,
     get_project_by_id,
     list_projects,
+    update_project,
 )
 
 router = APIRouter(
@@ -61,3 +62,25 @@ async def get_project_endpoint(
         )
 
     return ProjectResponse.model_validate(project)
+
+
+@router.patch(
+    "/{project_id}",
+    response_model=ProjectResponse,
+)
+async def update_project_endpoint(
+    project_id: uuid.UUID,
+    data: ProjectUpdate,
+    db: AsyncSession = Depends(get_db),
+) -> ProjectResponse:
+    project = await get_project_by_id(db, project_id)
+
+    if project is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found",
+        )
+
+    updated_project = await update_project(db, project, data)
+
+    return ProjectResponse.model_validate(updated_project)

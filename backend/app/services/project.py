@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.project import Project
-from app.schemas.project import ProjectCreate
+from app.schemas.project import ProjectCreate, ProjectUpdate
 
 
 async def create_project(
@@ -44,3 +44,19 @@ async def get_project_by_id(
     project_id: uuid.UUID,
 ) -> Project | None:
     return await db.get(Project, project_id)
+
+
+async def update_project(
+    db: AsyncSession,
+    project: Project,
+    data: ProjectUpdate,
+) -> Project:
+    update_data = data.model_dump(exclude_unset=True)
+
+    for field, value in update_data.items():
+        setattr(project, field, value)
+
+    await db.commit()
+    await db.refresh(project)
+
+    return project
